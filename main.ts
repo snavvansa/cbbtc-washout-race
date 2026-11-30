@@ -12,7 +12,8 @@
 //
 // Held, it exits the whole position on the first of: take-profit, hard stop, the time limit, or a
 // trailing stop from the best close, live once the trade has been in profit, whose width grows with
-// the best gain (TRAIL + TRAIL_GROWTH * gain) so a big move is given room.
+// the best gain (TRAIL + TRAIL_GROWTH * gain) so a big move is given room. A trade that exits in
+// profit is the day's last; after a loss the bot may try once more.
 //
 // Every decision is made on a bar's close and fills at the next open. Prices are read as float64
 // from the bars' integer strings and only compared, added, multiplied or divided, so two runs on the
@@ -80,6 +81,8 @@ let entryPrice = 0;
 let bestClose = 0;
 let heldBars = 0;
 let entries = 0;
+/** Set after a winning exit: no more entries this window. */
+let done = false;
 /** A buy was sent on the previous batch; settled once this batch shows the account. */
 let buyPending = false;
 
@@ -109,11 +112,13 @@ function decide(state: BarsState, batch: Batch): OrderInput[] {
     const exit = r >= TAKE_PROFIT || stopped || heldBars >= MAX_HOLD || (gain > 0 && c <= bestClose * (1 - trail));
     if (!exit) return [];
     if (stopped) need += DEEPER_AFTER_STOP;
+    // A winning trade ends the day: re-entering right after a take-profit tends to buy the top.
+    if (r > 0) done = true;
     armed = false;
     return [{ side: 'sell', symbol: SYMBOL, qty: held.qty, max_slippage_bps: SELL_SLIPPAGE_BPS }];
   }
 
-  if (entries >= MAX_ENTRIES) return [];
+  if (done || entries >= MAX_ENTRIES) return [];
   let signal = prior !== null && bars > BREAKOUT_LOOK && c >= prior * (1 + BREAKOUT_MARGIN);
   if (!armed) {
     if (c <= hi * (1 - need)) {
