@@ -20,8 +20,9 @@
 // same bars send the same orders byte for byte. No clock, no randomness, no files, no network.
 //
 // The parameters were chosen on a local replay of the cbBTC 1-minute bars of earlier make.fun race
-// and dev windows (17 days, published in their kits), for how often they reach the leaders' PnL,
-// with the published dev window kept profitable.
+// and dev windows (published in their kits), merged into one stream and cut into rolling 24-hour
+// windows at many start times: a config had to lose on no cluster of windows, sit on a plateau of
+// neighbouring settings that behave the same, and keep the published dev window profitable.
 
 import { runBars, type BarsState, type Batch, type OrderInput } from './vendor/makefun-bars.ts';
 
@@ -32,8 +33,10 @@ const NEED = 0.04;
 const BOUNCE = 0.003;
 const DEEPER_AFTER_STOP = 0.01;
 
-const BREAKOUT_LOOK = 120;
-const BREAKOUT_MARGIN = 0.004;
+// A 0.4% clear of the 2-hour high fired too often in chop and was stopped out; 0.55% over the
+// previous 55 bars kept every spike leg in walk-forward tests and lost on no rolling window.
+const BREAKOUT_LOOK = 55;
+const BREAKOUT_MARGIN = 0.0055;
 
 const TAKE_PROFIT = 0.03;
 const TRAIL = 0.015;
